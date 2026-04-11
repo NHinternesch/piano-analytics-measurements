@@ -79,15 +79,16 @@ Once a metric is associated, the status changes from "Waiting for metric" to **V
 
 ## Use Cases
 
-- Search Console — impressions, clicks, position by page/keyword/device
-- Social media — followers, engagement across platforms
-- Podcast analytics — streams/downloads by platform
-- Sales & revenue — targets, actuals, forecasts from CRM
-- Weather — temperature correlated with traffic
+- Search Console data — impressions, clicks, position by page/keyword/device
+- Social media metrics — followers, engagement rates across platforms
+- Podcast analytics — streams, downloads by platform
+- Sales & revenue — targets, actuals, forecasts from CRM systems
+- Weather data — temperature, conditions correlated with traffic
 - Email campaigns — sends, opens, clicks
 - Offline metrics — foot traffic, POS transactions
 - Historical imports — migrating data from other analytics platforms
-- Ad performance — spend, impressions, conversions
+- Ad campaign performance — spend, impressions, conversions
+- Financial data — stock indices, exchange rates, market indicators
 
 ## Design Process
 

@@ -22,10 +22,10 @@ Keys are in Piano Analytics under Settings > API Keys. Store as `PA_API_KEY` env
 
 ```json
 {
-  "key": "gsc_data",
+  "key": "my_measurement",
   "period": "2024-01-15",
-  "values": {"impressions": 5000, "clicks": 250},
-  "properties": {"device": "desktop"},
+  "values": {"metric_a": 5000, "metric_b": 250},
+  "properties": {"dimension_1": "value_1"},
   "site_id": 123456
 }
 ```
@@ -34,8 +34,8 @@ Keys are in Piano Analytics under Settings > API Keys. Store as `PA_API_KEY` env
 
 One JSON object per line, no outer array:
 ```
-{"key":"gsc_data","period":"2024-01-15","values":{"impressions":5000},"properties":{"device":"desktop"},"site_id":123}
-{"key":"gsc_data","period":"2024-01-16","values":{"impressions":4800},"properties":{"device":"desktop"},"site_id":123}
+{"key":"my_measurement","period":"2024-01-15","values":{"metric_a":5000},"properties":{"dimension_1":"value_1"},"site_id":123}
+{"key":"my_measurement","period":"2024-01-16","values":{"metric_a":4800},"properties":{"dimension_1":"value_1"},"site_id":123}
 ```
 
 ## Required Parameters
@@ -97,7 +97,7 @@ A 200 can still contain partial failures — always check `metadata.errors`.
 curl -s -X POST "https://analytics-api-eu.piano.io/import/v1/measurements" \
   -H "Content-Type: application/json" \
   -H "x-api-key: ${PA_API_KEY}" \
-  -d '{"key":"my_measurement","period":"2024-01-15","values":{"views":100},"site_id":123456}'
+  -d '{"key":"my_measurement","period":"2024-01-15","values":{"metric_a":100},"site_id":123456}'
 ```
 
 ### Batch import
