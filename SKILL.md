@@ -194,7 +194,7 @@ After a successful import, ask how often the data needs refreshing. Propose the 
 |---------|----------|
 | **One-off** | Done — no further action |
 | **Manual** | Save a reusable script the user can re-run |
-| **Scheduled (Claude Code)** | Use the `/schedule` skill for recurring triggers |
+| **Cloud routine** | Use `/schedule` to create a routine that runs on Anthropic-managed infrastructure — supports scheduled (hourly/daily/weekly), API-triggered, and GitHub event-triggered runs. Best for recurring imports that should run unattended even when your machine is off. The routine prompt must be self-contained: include the measurement key, region, site ID, source details, and all parameters this skill would normally ask for interactively. Set `PA_API_KEY` and any source API keys in the routine's cloud environment. |
 | **Cron job** | Write a standalone script + crontab entry |
 | **GitHub Actions** | Generate a workflow YAML with cron trigger and secrets |
 | **Other** | Propose a solution based on what the user describes |
