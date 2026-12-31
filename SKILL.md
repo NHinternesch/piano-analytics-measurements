@@ -1,227 +1,155 @@
 ---
 name: pa-measurements
-description: "End-to-end management of Piano Analytics Measurements — guide users through configuring measurements in the Piano Analytics GUI, import data from any source via the Measurements API, update existing data, and set up ongoing automation. Use this skill whenever the user mentions measurements in Piano Analytics, wants to import external or contextual data into Piano Analytics, needs to set up or configure a measurement, configure measurement metrics or properties, send data to the Measurements API, create test measurement data, automate measurement imports, or asks any question about the Piano Analytics Measurements feature. Also trigger when the user wants to bring external data like Google Search Console, social media metrics, podcast analytics, sales data, weather data, email campaign stats, ad performance, stock market data, or any numerical time-series data into Piano Analytics for cross-analysis."
-allowed-tools: Read, Write, Bash, Edit, Glob, Grep
+description: "End-to-end management of Piano Analytics Measurements: guides users through configuring measurements in the Piano Analytics GUI, imports data from any source via the Measurements API, updates existing data, sets up ongoing automation, and answers product questions as a Measurements expert. Use this skill whenever the user mentions measurements in Piano Analytics, wants to import external or contextual data into Piano Analytics, needs to configure a measurement, its metrics or properties, sends data to the Measurements API, creates test measurement data, automates measurement imports, or asks any question about the Measurements feature, such as how it works, what it can do, its limits, or whether it fits a use case. Also trigger when the user wants to bring external data like Google Search Console, social media metrics, podcast analytics, sales data, weather data, email campaign stats, ad performance, stock market data, or any numerical time-series data into Piano Analytics for cross-analysis."
+allowed-tools:
+  - Read
+  - Glob
+  - Grep
+  - Bash(curl -sfL https://docs.piano.io/en/analytics/measurements_.md)
+  - Bash(curl -sfL https://developers.piano.io/analytics/data-collection/import/measurements.md)
+  - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/import_measurements.py" --dry-run *)
 effort: high
 ---
 
 # Piano Analytics Measurements
 
-Manage the full lifecycle of Piano Analytics Measurements: configuration, data import, updates, ongoing automation, and feature expertise.
+## Resources
 
-## Reference Files
+**Live docs** are the source of truth. Load them with these exact commands, not `WebFetch`, which may return only a summary:
 
-Consult as needed during execution:
-
-- `references/api-reference.md` — API endpoints, authentication, payload formats, limits, examples
-- `references/measurement-concepts.md` — Feature concepts, GUI walkthrough, use cases
-
-## Bundled Scripts
-
-- `scripts/import_measurements.py` — Single JSON and batch NDJSON imports with validation and dry-run
-- `scripts/generate_test_data.py` — Randomized test payloads for any measurement schema
-
-## Authentication
-
-Store the PA API key in the `PA_API_KEY` environment variable. Never write keys to files or display them in output.
-
-### Setup
-
-1. Check: `echo ${PA_API_KEY:+set}` via Bash
-2. If not available, try sourcing the shell profile: `source ~/.zshrc 2>/dev/null; echo ${PA_API_KEY:+set}`
-3. If still not set, instruct the user to run: `! export PA_API_KEY='<ACCESSKEY>_<SECRETKEY>'`
-   - Keys are found in Piano Analytics under Settings > API Keys
-   - For persistence: add the export to `~/.zshrc` or `~/.bashrc`
-
-### Executing API Calls
-
-Always attempt to run API calls directly via Bash, sourcing `~/.zshrc` first if needed. If the key is still unavailable, construct the full curl command and have the user execute it via `!`:
-
-```
-! curl -s -X POST "https://analytics-api-eu.piano.io/import/v1/measurements/batch" \
-  -H "Content-Type: application/x-ndjson" \
-  -H "x-api-key: <KEY>" \
-  --data-binary @/path/to/payload.ndjson
+```bash
+# Guide: concepts, scope, granularity, GUI steps, blocked properties, data availability
+curl -sfL https://docs.piano.io/en/analytics/measurements_.md
+# API: endpoints, payload, period formats, limits
+curl -sfL https://developers.piano.io/analytics/data-collection/import/measurements.md
 ```
 
-This approach keeps the key in an ephemeral shell process. For scripts that need multiple tokens, chain exports:
+If a page can't be loaded, tell the user. Do not answer from memory.
 
-```
-! export PA_API_KEY='...' && python3 scripts/import_measurements.py --region eu --input payload.ndjson --batch
-```
+**In this skill:**
 
-## Workflow Entry Point
+- [references/undocumented.md](references/undocumented.md): GUI details, API responses and troubleshooting the docs leave out
+- [references/automation.md](references/automation.md): recurring imports
+- `scripts/import_measurements.py`: run it to validate and import. Python 3.8+, no packages needed
 
-Determine which task the user needs. If unclear, ask and present these options:
+## Rules
+
+- **Approval:** never send data to the API without the user's explicit go-ahead for that payload. A dry run needs no approval.
+- **Secrets:** API keys and tokens never appear in the conversation, command text, files or output. Never ask the user to paste one, including with the `!` prefix, which records the command in the conversation.
+- **Questions:** ask 1-3 at a time and skip what is already known.
+- **Reasoning:** explain why when recommending granularity or scope.
+
+## Pick the task
+
+If unclear, ask which one the user needs:
 
 1. **Configure** a new measurement
 2. **Import** data into an existing measurement
 3. **Update** previously imported data
-4. **Automate** — set up recurring imports
-5. **Ask a question** about how Measurements work
+4. **Automate** recurring imports
+5. **Product expertise**: answer questions and advise on Measurements
 
----
+## Task 1: Configure
 
-## Task 1: Configure a New Measurement
+Measurements are created in the GUI, not through the API.
 
-Guide the user through creating the measurement in the Piano Analytics GUI, providing the right information at each step.
+1. Load the live guide and read `references/undocumented.md`.
+2. Gather: data source and purpose, display name, measurement key (snake_case, **permanent**), scope, granularity, metrics, properties, optional category.
+3. Check the planned properties against the blocked list in the guide.
+4. Summarize the full configuration and get confirmation, since the key cannot be changed.
+5. Walk the user through the GUI steps, giving the values for each step as they reach it.
+6. Confirm the status is **Validated** before importing. Every value key must be linked to a metric, or its data will not show up.
 
-### Step 1: Gather Inputs
+## Task 2: Import
 
-Collect progressively — 1-3 questions at a time:
+### 1. Gather parameters
 
-1. **What data are you importing?** — Understand the source and purpose
-2. **Measurement name** — Display label
-3. **Measurement key** — snake_case identifier for API calls. Warn: cannot be changed after creation.
-4. **Scope** — Organization (same data for all sites) or Site (varies per site, requires `site_id` during import)
-5. **Granularity** — Monthly, Daily, Hourly, or Minute. Determines period format and volume limits.
-6. **Metrics** — For each value: display label, metric key suffix (GUI auto-prefixes with `m_`), display type (Integer/Decimal/Currency/Duration/Percent), precision, time aggregation (Sum/Average), property aggregation (Sum/Average)
-7. **Properties** — Dimensions for cross-analysis (standard PA properties or custom)
-8. **Category** — Optional grouping
+Measurement key, region (EU, US, AP), scope, granularity, **all** configured value keys, site ID (site scope only), and the data source.
 
-### Step 2: Walk Through the GUI
+### 2. Check the API key
 
-Read `references/measurement-concepts.md` for the field-by-field walkthrough.
+Run `echo ${PA_API_KEY:+set}`. If it prints nothing, continue with steps 3-5 and ask the user to set the key meanwhile, **in a separate terminal**:
 
-Direct the user to:
+- Keys are created in Piano Analytics under the user's profile (initials, top right) > **API Keys**. The secret is shown only once.
+- On macOS, store it in the Keychain. The first command prompts for the key, in the format `ACCESSKEY_SECRETKEY`:
 
-> **https://analytics.piano.io/datamanagement/#/data-model/measurements/list/**
->
-> Fallback: https://analytics.piano.io/ > left sidebar > **Settings** tab > **Data Management** > **Measurements**
+  ```bash
+  security add-generic-password -U -a "$USER" -s PA_API_KEY -w
+  echo 'export PA_API_KEY="$(security find-generic-password -a "$USER" -s PA_API_KEY -w)"' >> ~/.zshrc
+  ```
 
-Guide them through:
+- On other systems, use the platform's secret store and export `PA_API_KEY` from it.
+- Then restart Claude Code from a new terminal so it picks up the variable.
 
-1. Click **"+"** to open the Create panel
-2. **Metadata**: Display name, Description, Level, Categories, Granularity
-3. **Configuration**: Measurement key, Value key(s)
-4. **Save**
-5. **Associated metrics tab** > **"+"** to add a metric: Display name, Metric key (suffix only — `m_` is auto-added), Display type, Precision, Time aggregation, Properties aggregation, Visibility
-6. **Save metric**
-7. Status should change from "Waiting for metric" to **"Validated"**
+Handle tokens for third-party sources the same way, each in its own variable.
 
-Provide information as the user reaches each step. Confirm creation before proceeding to import.
+### 3. Build the payload
 
----
+Load the live API docs. Read files directly, or fetch from APIs or MCP tools. Write NDJSON to a temporary directory outside the project (`mktemp -d`), because payloads may hold customer data.
 
-## Task 2: Import Data
+- One record per combination of period and properties. Aggregate duplicates first.
+- Include every configured value key in every record. Use 0 only where it is a true zero; if a value is unknown, ask the user how to handle it.
+- Map source dimensions to `properties` and match Piano's conventions, such as `device_type` values.
+- Use `period` for local time or `period_utc` for UTC, never both.
 
-Handle any data source, transform it to valid Measurements API payloads, and execute the import seamlessly.
+For test data, generate a few records yourself and send them to a dedicated test measurement, not one used in reporting.
 
-### Step 1: Gather Import Parameters
+### 4. Validate
 
-Collect (skip what is already known from Task 1):
+Keep `--dry-run` as the first argument so the command stays pre-approved:
 
-- **Measurement key**
-- **Region** — EU, US, or AP
-- **Site ID** — Required for site-scoped measurements
-- **Data source** — Where the data comes from
-
-### Step 2: Ingest the Data
-
-Flexibly handle whatever the user provides:
-
-| Source | Approach |
-|--------|----------|
-| **File** (CSV, Excel, JSON, NDJSON) | Read and parse directly |
-| **API** (any third-party) | Fetch via curl or Python, using auth tokens as env vars |
-| **MCP tool** | Query the relevant MCP, extract the data |
-| **Spreadsheet** | Read or have user export, then parse |
-| **Manual entry** | User provides values, construct payload |
-| **Test data** | Use `scripts/generate_test_data.py` |
-
-For third-party APIs requiring authentication, collect the token from the user and handle it the same way as `PA_API_KEY` — environment variable, never written to disk.
-
-### Step 3: Transform to Measurement Format
-
-Read `references/api-reference.md` for the exact payload spec. Every record must be a JSON object with:
-
-```json
-{"key": "<measurement_key>", "period": "<date>", "values": {"<value_key>": <number>}, "site_id": <int>}
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/import_measurements.py" --dry-run --region eu --scope site \
+  --granularity day --value-keys temperature,humidity --batch --input <payload>
 ```
 
-Transformation checklist:
-- Map source fields to value keys in the `values` object
-- Map source dimensions to the `properties` object
-- Convert dates to the correct period format for the granularity
-- Ensure all values are numerical
-- Add `site_id` for site-scoped measurements
-- Harmonize source values to PA conventions where needed
+Fix any errors and repeat until it passes.
 
-### Step 4: Preview and Confirm
+### 5. Preview and get approval
 
-Before any import:
-1. Write the payload to a temporary NDJSON file in the project directory
-2. Show the user 2-3 sample records and the total count
-3. Ask for approval: "Ready to import N records. Proceed?"
+Show 2-3 sample records, the record count, date range, measurement key, region and site. Then ask: "Ready to import N records. Proceed?"
 
-### Step 5: Execute the Import
+### 6. Import and verify
 
-Try the Bash tool first with the import script or curl. If `PA_API_KEY` is unavailable in the shell, write the NDJSON payload file and construct a `!` command for the user:
+Run the validated command without `--dry-run`. Do not replace the script with raw `curl`, which skips validation and response checks.
 
-```
-! export PA_API_KEY='<key>' && curl -s -X POST "<endpoint>/batch" \
-  -H "Content-Type: application/x-ndjson" -H "x-api-key: $PA_API_KEY" \
-  --data-binary @payload.ndjson
-```
+| Exit code | Meaning | Action |
+|-----------|---------|--------|
+| 0 | Accepted | Report the count, then have the user check the data in Data Query or Explorer. If the script says "not confirmed per record", say so. |
+| 1 | Invalid input, nothing sent | Fix the payload and validate again |
+| 2 | Wrong arguments or no API key, nothing sent | Fix the command or key setup |
+| 3 | Failed, partly rejected or unconfirmed | Report the script's error, then see Troubleshooting in `references/undocumented.md` |
 
-Prefer batch NDJSON over single-record imports for any dataset with more than one record.
+Delete the temporary payload when finished, then ask how often the data needs refreshing.
 
-### Step 6: Confirm
+## Task 3: Update
 
-- Report successes and errors from the API response
-- A successful response: `{"errors":[],"metadata":{"successes":N,"errors":0}}`
-- Suggest verifying in Piano Analytics Explorer
-- If errors occurred, diagnose and offer to retry
+Re-sending a record with the same key, period, properties and site replaces its values.
 
----
+1. Clarify what is wrong and which records are affected.
+2. Follow Task 2 with the corrected records. If a property value itself was wrong, warn the user: the corrected record is a new data point and the old one remains.
+3. Tell the user that updates can take up to 60 minutes to appear because of caching.
 
-## Task 3: Update Existing Data
+## Task 4: Automate
 
-Re-importing for the same key + period + properties combination overwrites previous values.
+Do one successful manual import first. Then read `references/automation.md`, show the user the available options without favoring one, and set up the one they choose. If an option can't meet a stated need, such as refreshing more than once per hour, say so.
 
-1. Clarify what needs correction
-2. Prepare corrected payloads (same process as Task 2)
-3. Warn: "Updates may take up to 60 minutes to appear due to cache clearing"
-4. Execute and confirm
+## Task 5: Product expertise
 
----
+Act as the expert contact for Measurements. No API key or import is needed.
 
-## Task 4: Ongoing Maintenance & Automation
+Typical questions:
 
-After a successful import, ask how often the data needs refreshing. Propose the appropriate solution:
+- **Concepts:** what Measurements are, scope, granularity, metrics, properties, aggregation
+- **Fit:** whether a use case suits Measurements or another feature, such as data enrichment for user-level data
+- **Design:** which metrics, properties, scope and granularity suit a data source
+- **Limits:** volumes, blocked properties, where the data is and isn't available
+- **Problems:** missing data, wrong totals, rejected imports, corrections
 
-| Cadence | Solution |
-|---------|----------|
-| **One-off** | Done — no further action |
-| **Manual** | Save a reusable script the user can re-run |
-| **Cloud routine** | Use `/schedule` to create a routine that runs on Anthropic-managed infrastructure — supports scheduled (hourly/daily/weekly), API-triggered, and GitHub event-triggered runs. Best for recurring imports that should run unattended even when your machine is off. The routine prompt must be self-contained: include the measurement key, region, site ID, source details, and all parameters this skill would normally ask for interactively. Set `PA_API_KEY` and any source API keys in the routine's cloud environment. |
-| **Cron job** | Write a standalone script + crontab entry |
-| **GitHub Actions** | Generate a workflow YAML with cron trigger and secrets |
-| **Other** | Propose a solution based on what the user describes |
+How to answer:
 
-For any automated solution: keep secrets in environment variables or a secrets manager, include error handling and logging, and ensure failures are visible.
-
----
-
-## Task 5: Feature Expertise
-
-Answer questions about Measurements using the reference files. Common topics:
-
-- What measurements are and when to use them vs. other Piano features
-- Scope (org vs. site) and its effect on data visibility
-- Granularity selection and volume limits
-- Property strategy for cross-analysis
-- Where measurement data appears and doesn't appear
-- Data correction via re-import
-- Schema design for specific use cases
-
----
-
-## Interaction Style
-
-- **Progressive** — 1-3 questions at a time, not walls of configuration fields
-- **Preview before execute** — Always show payload samples and get approval before importing
-- **Seamless API execution** — Handle the API call end-to-end; fall back to `!` commands only when env vars are inaccessible
-- **Explain why** — When recommending granularity, scope, or automation, explain the reasoning
-- **Recover gracefully** — Diagnose errors, suggest fixes, offer to retry
-- **Security first** — Keys and tokens in environment variables only, never in files or output
+1. Load the live docs that cover the question, and read `references/undocumented.md` for GUI details or problems.
+2. For related Piano Analytics topics, find the page with `curl -sfL https://docs.piano.io/llms.txt | grep '/en/analytics' | grep -i '<topic>'`, then load its `.md` link. The index is incomplete, so if nothing matches, search the web for pages on `docs.piano.io` and add `.md` to the page URL.
+3. Lead with the answer, add an example if it helps, and link the source page.
+4. Separate what the docs state from field experience and your own advice. If nothing covers the question, say so and point to Piano support. Never guess about limits, roadmap or pricing.
+5. If the user wants to act on the answer, continue with the matching task.
