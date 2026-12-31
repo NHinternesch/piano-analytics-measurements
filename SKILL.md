@@ -1,5 +1,5 @@
 ---
-name: pa-measurements
+name: piano-analytics-measurements
 description: "End-to-end management of Piano Analytics Measurements: guides users through configuring measurements in the Piano Analytics GUI, imports data from any source via the Measurements API, updates existing data, sets up ongoing automation, and answers product questions as a Measurements expert. Use this skill whenever the user mentions measurements in Piano Analytics, wants to import external or contextual data into Piano Analytics, needs to configure a measurement, its metrics or properties, sends data to the Measurements API, creates test measurement data, automates measurement imports, or asks any question about the Measurements feature, such as how it works, what it can do, its limits, or whether it fits a use case. Also trigger when the user wants to bring external data like Google Search Console, social media metrics, podcast analytics, sales data, weather data, email campaign stats, ad performance, stock market data, or any numerical time-series data into Piano Analytics for cross-analysis."
 allowed-tools:
   - Read
